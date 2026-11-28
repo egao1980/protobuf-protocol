@@ -16,6 +16,7 @@
            #:load-schema
            #:backend-encode-message
            #:backend-decode-message
+           #:backend-decodes-octet-ranges-p
            #:backend-load-schema
            #:backend-lisp-to-wkt
            #:backend-wkt-to-lisp

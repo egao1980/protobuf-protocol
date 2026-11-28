@@ -116,3 +116,61 @@
               (ok (equal "abc" (serdes-protocol:stream-decode-value s)))
               (ok (equal "xy" (serdes-protocol:stream-decode-value s)))
               (ok (eq :eof (serdes-protocol:stream-decode-value s))))))))))
+
+;;; Octet ranges (grpc-backend-http2#12): decode a frame straight out of a
+;;; larger body.
+
+(defclass range-mock-backend (mock-backend)
+  ((seen :initform nil :accessor range-mock-seen)))
+
+(defmethod protobuf-protocol:backend-decodes-octet-ranges-p ((backend range-mock-backend))
+  t)
+
+(defmethod protobuf-protocol:backend-decode-message ((backend range-mock-backend) source message-class
+                                                     &key (start 0) end)
+  (declare (ignore message-class))
+  (push (list start end) (range-mock-seen backend))
+  (babel:octets-to-string source :start start :end end :encoding :utf-8))
+
+(defun %body (string)
+  "STRING's octets in an adjustable vector with a fill pointer, like an HTTP/2 body."
+  (let* ((octets (babel:string-to-octets string :encoding :utf-8))
+         (body (make-array (* 2 (length octets)) :element-type '(unsigned-byte 8)
+                                                 :adjustable t :fill-pointer (length octets))))
+    (replace body octets)
+    body))
+
+(deftest decode-range-in-place
+  (let ((protobuf-protocol:*protobuf-backend* (make-instance 'range-mock-backend))
+        (body (%body "xxhelloyy")))
+    (ok (equal "hello" (protobuf-protocol:decode-octets body 'string :start 2 :end 7)))
+    (ok (equal '((2 7)) (range-mock-seen protobuf-protocol:*protobuf-backend*)))
+    (ok (equal "helloyy" (protobuf-protocol:decode-message body 'string :start 2)))
+    ;; the whole vector is a plain call, without keys
+    (ok (equal "xxhelloyy" (protobuf-protocol:decode-octets body 'string :start 0 :end 9)))
+    ;; newest first; the whole-vector call came without keys
+    (ok (equal '((0 nil) (2 9) (2 7))
+               (range-mock-seen protobuf-protocol:*protobuf-backend*)))))
+
+(deftest decode-range-copies-for-old-backends
+  ;; MOCK-BACKEND takes no :start / :end: the protocol hands it a copy.
+  (with-mock
+    (lambda ()
+      (ok (not (protobuf-protocol:backend-decodes-octet-ranges-p
+                protobuf-protocol:*protobuf-backend*)))
+      (ok (equal "hello" (protobuf-protocol:decode-octets (%body "xxhelloyy") 'string
+                                                          :start 2 :end 7))))))
+
+(deftest decode-range-bad-bounds
+  (with-mock
+    (lambda ()
+      (let ((body (%body "abc")))
+        (ok (signals (protobuf-protocol:decode-octets body 'string :start 2 :end 9)
+                     'protobuf-protocol:protobuf-decode-error))
+        (ok (signals (protobuf-protocol:decode-octets body 'string :start 3 :end 2)
+                     'protobuf-protocol:protobuf-decode-error))
+        (ok (signals (protobuf-protocol:decode-octets body 'string :start -1)
+                     'protobuf-protocol:protobuf-decode-error))
+        (ok (signals (protobuf-protocol:decode-message (make-string-input-stream "x")
+                                                       'string :start 1)
+                     'protobuf-protocol:protobuf-decode-error))))))
