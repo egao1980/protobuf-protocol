@@ -19,6 +19,13 @@ Values are backend proto messages (cl-protobufs classes). Octets first.
   (serdes-protocol:decode octets :format :protobuf))
 ```
 
+`decode-message` / `decode-octets` take `:start` / `:end` to decode a
+sub-range of an octet vector, e.g. one gRPC frame inside an HTTP/2 body
+(adjustable, with a fill pointer). A backend whose
+`backend-decodes-octet-ranges-p` is true reads the range in place
+(`backend-decode-message … :start :end`); other backends get a copy of the
+range. A range into a growing buffer is valid only until its next append.
+
 JSON-shaped Lisp (hash-tables, vectors, strings, numbers, `:null`) is
 `google.protobuf.Value` via `lisp-to-wkt` / `wkt-to-lisp`. serdes `:wkt`
 encodes that Value; stream encode is the same big-endian uint32 length
