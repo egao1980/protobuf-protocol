@@ -1,7 +1,7 @@
 (defsystem "protobuf-protocol"
   :version "0.4.1"
   :description "CLOS protobuf / serdes :protobuf and :wkt protocol for cl-stack"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("serdes-protocol" (:version "schema-protocol" "0.3.1")
                (:version "schema-protocol-proto" "0.3.0"))
