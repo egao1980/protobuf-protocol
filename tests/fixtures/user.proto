@@ -1,0 +1,4 @@
+syntax = "proto3";
+package demo;
+import "base.proto";
+message User { demo.base.Id id = 1; string name = 2; }

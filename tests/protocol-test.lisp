@@ -174,3 +174,30 @@
         (ok (signals (protobuf-protocol:decode-message (make-string-input-stream "x")
                                                        'string :start 1)
                      'protobuf-protocol:protobuf-decode-error))))))
+
+;;; .proto sources go through schema-protocol-proto, then BACKEND-DEFINE-SCHEMA.
+
+(defclass proto-mock-backend (mock-backend) ())
+
+(defmethod protobuf-protocol:backend-define-schema ((backend proto-mock-backend) files &key)
+  (list :files files))
+
+(deftest load-schema-proto
+  (let ((protobuf-protocol:*protobuf-backend* (make-instance 'proto-mock-backend))
+        (dir (asdf:system-relative-pathname "protobuf-protocol" "tests/fixtures/")))
+    (testing "a .proto file: imports first"
+      (ok (equal '(:files ("base.proto" "user.proto"))
+                 (protobuf-protocol:load-schema (merge-pathnames "user.proto" dir)))))
+    (testing "a namestring and .proto text"
+      (ok (equal '(:files ("base.proto" "user.proto"))
+                 (protobuf-protocol:load-schema (namestring (merge-pathnames "user.proto" dir)))))
+      (ok (equal '(:files ("<string>"))
+                 (protobuf-protocol:load-schema "syntax = \"proto3\"; message Ping { int32 n = 1; }"))))
+    (testing "parse errors: protobuf-schema-error, the parser's error as cause"
+      (let ((c (handler-case (protobuf-protocol:load-schema "message Ping { int32 n = ; }")
+                 (protobuf-protocol:protobuf-schema-error (e) e))))
+        (ok (typep c 'protobuf-protocol:protobuf-schema-error))
+        (ok (typep (protobuf-protocol:protobuf-error-cause c) 'schema-protocol-proto:proto-schema-error))))
+    (testing "other sources still go to backend-load-schema"
+      (ok (signals (protobuf-protocol:load-schema "ping.lisp" :backend (make-instance 'protobuf-protocol:protobuf-backend))
+                   'protobuf-protocol:protobuf-schema-error)))))
