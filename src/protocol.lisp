@@ -119,7 +119,8 @@ for an octet source. Otherwise DECODE-MESSAGE copies the sub-range first.")
      IMPORT-PATHS are searched for its imports (the file's directory too).
      The backend defines messages for it and its imports (BACKEND-DEFINE-SCHEMA);
      returns what that returns, the defined message types. A .proto that does
-     not parse is a PROTOBUF-SCHEMA-ERROR whose cause is the parser's error.
+     not parse or cannot be read is a PROTOBUF-SCHEMA-ERROR whose cause is the
+     parser's error or the FILE-ERROR.
    - a generated .lisp pathname or ASDF system name: BACKEND-LOAD-SCHEMA."
   (let ((backend (%ensure-backend backend))
         (proto (%proto-source source)))
@@ -127,7 +128,7 @@ for an octet source. Otherwise DECODE-MESSAGE copies the sub-range first.")
         (multiple-value-bind (main all)
             (handler-case
                 (schema-protocol:parse-schema proto :format :proto :import-paths import-paths)
-              (schema-protocol:schema-error (e)
+              ((or schema-protocol:schema-error file-error) (e)
                 (error 'protobuf-schema-error :message (princ-to-string e) :cause e)))
           (declare (ignore all))
           (backend-define-schema

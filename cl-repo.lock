@@ -48,4 +48,4 @@
 ;;; the project files this lock was resolved from
 (:inputs
  (("protobuf-protocol.asd"
-   "sha256:1d1567b21cee3e61689f6af878f9d00d43d7c91560e97f7f145e398fe0f9b307")))
+   "sha256:367c753c2ac48f1aaa43e89ec7a3c67de5cd4ae675b4721824de06ef42fc1094")))
