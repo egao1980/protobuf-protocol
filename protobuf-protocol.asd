@@ -1,5 +1,5 @@
 (defsystem "protobuf-protocol"
-  :version "0.4.0"
+  :version "0.4.1"
   :description "CLOS protobuf / serdes :protobuf and :wkt protocol for cl-stack"
   :author "egao1980"
   :license "MIT"

@@ -201,3 +201,10 @@
     (testing "other sources still go to backend-load-schema"
       (ok (signals (protobuf-protocol:load-schema "ping.lisp" :backend (make-instance 'protobuf-protocol:protobuf-backend))
                    'protobuf-protocol:protobuf-schema-error)))))
+
+(deftest load-schema-missing-proto
+  (let* ((protobuf-protocol:*protobuf-backend* (make-instance 'proto-mock-backend))
+         (c (handler-case (protobuf-protocol:load-schema #p"/nonexistent/dir/ping.proto")
+              (protobuf-protocol:protobuf-schema-error (e) e))))
+    (ok (typep c 'protobuf-protocol:protobuf-schema-error))
+    (ok (typep (protobuf-protocol:protobuf-error-cause c) 'file-error) "cause: the file-error")))
