@@ -1,0 +1,51 @@
+;;; cl-repo.lock -- auto-generated, do not edit
+((:system "alexandria" :version "1.0.1" :index-digest
+  "sha256:bf8a088cb72d10749fba2ad60f9896e47b2e7dd93a2bd590ff02bf214d04ed09"
+  :registry "https://ghcr.io")
+ (:system "babel" :version "0.5.0" :index-digest
+  "sha256:d983791b1f2b1116fc23e003dede3beb0df1546bdf3872d35153be2d1e47e013"
+  :registry "https://ghcr.io")
+ (:system "bordeaux-threads" :version "0.9.4" :index-digest
+  "sha256:d8a0e4c91b78100a7b11595c2b954ab34c0ed2650686bedf5ee3b6b6fcb446f3"
+  :registry "https://ghcr.io")
+ (:system "cl-ppcre" :version "2.1.2" :index-digest
+  "sha256:87838d0bb421286e3e8797b5068f45750d1ff9c529af2758b5349731ea55ccdb"
+  :registry "https://ghcr.io")
+ (:system "closer-mop" :version "1.0.0" :index-digest
+  "sha256:fc3ba31cf31e7453c89c0d435696f3095faf9682db517a733c6bc2365d8612b1"
+  :registry "https://ghcr.io")
+ (:system "dissect" :version "1.0.0" :index-digest
+  "sha256:ad260c48c9d7e7551f83c25d859ac1ad1c708e24c11ef727ddc675658f1b1d2c"
+  :registry "https://ghcr.io" :source-digest
+  "sha256:986e8aac0ba78d72185991df1ed3c0b91a9debc0c68dd9f6cc8ce2efacbccb3f")
+ (:system "documentation-utils" :version "1.2.0" :index-digest
+  "sha256:be75f6a771574fa4393889daa15cf358609ab2041126da7243da753844501088"
+  :registry "https://ghcr.io")
+ (:system "float-features" :version "1.1.0" :index-digest
+  "sha256:dbf59939d4b1fae0e29c88674aa00ab45e21236e4e9c1cd97ad37ab3b29c202f"
+  :registry "https://ghcr.io")
+ (:system "rove" :version "0.11.1" :index-digest
+  "sha256:e14952f264e79cd3ca3f13547645d62742648c7dcaea33c267d94746121a9d10"
+  :registry "https://ghcr.io")
+ (:system "schema-protocol" :version "0.3.1" :index-digest
+  "sha256:06e379aa144c20e72923d94821f680382e231647db89141321cd2c19f87f84d4"
+  :registry "https://ghcr.io")
+ (:system "schema-protocol-proto" :version "0.3.0" :index-digest
+  "sha256:42be1249521e76d018871fa22fa1a832d35a8f5916e46e438e6e3774ead07926"
+  :registry "https://ghcr.io")
+ (:system "serdes-protocol" :version "0.3.0" :index-digest
+  "sha256:fa8f6c3ce42dd93035f2a25fa65586d03f8bac5662273c50ea5c3052d318e94e"
+  :registry "https://ghcr.io")
+ (:system "trivial-features" :version "1.0" :index-digest
+  "sha256:065c5a762d8346b68c55d522577d611f5e084f8d0638e3217be822951a18009b"
+  :registry "https://ghcr.io")
+ (:system "trivial-gray-streams" :version "2.1" :index-digest
+  "sha256:3e24b9712a66f2325b95c553d2da0e975a3646751bb061076e1b3248e22a3534"
+  :registry "https://ghcr.io")
+ (:system "trivial-indent" :version "1.0.0" :index-digest
+  "sha256:a63f3d912658577fd0acf20e84709766f06e6a70922761a02d0200b65d3d1878"
+  :registry "https://ghcr.io"))
+;;; the project files this lock was resolved from
+(:inputs
+ (("protobuf-protocol.asd"
+   "sha256:1d1567b21cee3e61689f6af878f9d00d43d7c91560e97f7f145e398fe0f9b307")))

@@ -48,6 +48,17 @@ for an octet source. Otherwise DECODE-MESSAGE copies the sub-range first.")
   (error 'protobuf-schema-error
          :message "backend-load-schema not implemented"))
 
+(defgeneric backend-define-schema (backend files &key)
+  (:documentation "Define messages for parsed .proto FILES: names that
+   schema-protocol-proto:find-proto-file knows, imports first. Types are
+   schema-protocol classes with :proto annotations (find-proto-class).
+   Returns the defined message types."))
+
+(defmethod backend-define-schema ((backend protobuf-backend) files &key)
+  (declare (ignore files))
+  (error 'protobuf-schema-error
+         :message "backend-define-schema not implemented"))
+
 (defun %ensure-backend (&optional (backend *protobuf-backend*))
   (or backend
       (error 'protobuf-error
@@ -101,9 +112,57 @@ for an octet source. Otherwise DECODE-MESSAGE copies the sub-range first.")
   "Decode OCTETS[START, END) as MESSAGE-CLASS (default: all of OCTETS)."
   (decode-message octets message-class :start start :end end :backend backend))
 
-(defun load-schema (source &key (backend *protobuf-backend*))
-  "Load a compiled schema. SOURCE = generated .lisp pathname or ASDF system name."
-  (backend-load-schema (%ensure-backend backend) source))
+(defun load-schema (source &key (backend *protobuf-backend*) import-paths)
+  "Load a schema. SOURCE:
+   - a .proto file (pathname or namestring ending in .proto) or .proto text
+     (a string with a brace): parsed by schema-protocol-proto, no protoc;
+     IMPORT-PATHS are searched for its imports (the file's directory too).
+     The backend defines messages for it and its imports (BACKEND-DEFINE-SCHEMA);
+     returns what that returns, the defined message types. A .proto that does
+     not parse is a PROTOBUF-SCHEMA-ERROR whose cause is the parser's error.
+   - a generated .lisp pathname or ASDF system name: BACKEND-LOAD-SCHEMA."
+  (let ((backend (%ensure-backend backend))
+        (proto (%proto-source source)))
+    (if proto
+        (multiple-value-bind (main all)
+            (handler-case
+                (schema-protocol:parse-schema proto :format :proto :import-paths import-paths)
+              (schema-protocol:schema-error (e)
+                (error 'protobuf-schema-error :message (princ-to-string e) :cause e)))
+          (declare (ignore all))
+          (backend-define-schema
+           backend
+           (%proto-files-in-order (if (pathnamep proto)
+                                      (file-namestring proto)
+                                      (if main
+                                          (schema-protocol:schema-annotation main :proto :file)
+                                          "<string>")))))
+        (backend-load-schema backend source))))
+
+(defun %proto-source (source)
+  "SOURCE as schema-protocol-proto input (pathname or text), or NIL when it
+is not .proto."
+  (flet ((proto-name-p (name)
+           (let ((len (length name)))
+             (and (>= len 6) (string-equal ".proto" name :start2 (- len 6))))))
+    (typecase source
+      (pathname (and (string-equal (pathname-type source) "proto") source))
+      (string (cond ((find #\{ source) source)
+                    ((proto-name-p source) (pathname source))))
+      (t nil))))
+
+(defun %proto-files-in-order (name)
+  "Parsed file NAME and the parsed files it imports, imports first."
+  (let ((seen '()))
+    (labels ((visit (n)
+               (unless (member n seen :test #'string=)
+                 (let ((file (schema-protocol-proto:find-proto-file n)))
+                   (when file
+                     (dolist (imp (getf file :imports))
+                       (visit (car imp)))
+                     (push n seen))))))
+      (visit name))
+    (nreverse seen)))
 
 ;;; JSON-shaped Lisp ↔ google.protobuf.Value. The protocol owns the GF; the
 ;;; backend that has the WKT classes implements it. Decode of :wkt never needs

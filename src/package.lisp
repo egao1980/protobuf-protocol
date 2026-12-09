@@ -28,6 +28,8 @@
            #:protobuf-serdes-backend
            #:wkt-serdes-backend
            #:use-protobuf-serdes-backend
-           #:use-wkt-serdes-backend))
+           #:use-wkt-serdes-backend
+           #:backend-define-schema
+           #:protobuf-error-cause))
 
 (in-package #:protobuf-protocol)

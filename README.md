@@ -32,8 +32,16 @@ encodes that Value; stream encode is the same big-endian uint32 length
 prefix as `:protobuf`. Decode of `:wkt` does not need
 `*protobuf-message-class*`.
 
-`load-schema` takes a generated `.lisp` or ASDF system name. It does **not**
-shell out to protoc — schema compile stays in the backend / `cl-protobufs.asdf`.
+`load-schema` takes a `.proto` file or text (0.4.0), a generated `.lisp`, or
+an ASDF system name. It never runs protoc:
+
+```lisp
+(protobuf-protocol:load-schema #p"protos/user.proto" :import-paths '(#p"protos/common/"))
+;; => message types defined by the backend, imports first
+```
+
+- `.proto` goes through [schema-protocol-proto](https://github.com/egao1980/schema-protocol-proto) (`parse-schema … :format :proto`), then `backend-define-schema (backend files)` defines the messages. A file that does not parse is a `protobuf-schema-error`; `protobuf-error-cause` holds the parser's error (file, line, column).
+- `.lisp` / system names go to `backend-load-schema` as before.
 
 ```
 sbcl --load scripts/roundtrip.lisp
