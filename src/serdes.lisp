@@ -4,6 +4,13 @@
 
 (defclass protobuf-serdes-backend (serdes-protocol:serdes-backend) ())
 
+(defvar *protobuf-max-message-size* (* 64 1024 1024)
+  "Largest length prefix the :protobuf / :wkt streams accept, in octets, or
+NIL for no limit. Past it STREAM-DECODE-VALUE signals
+PROTOBUF-DECODE-LIMIT-ERROR before it reads the body. The default, 64 MiB,
+is protobuf-java's former CodedInputStream size limit. The body is read as
+it arrives, so a prefix larger than the input never allocates its size.")
+
 (defclass protobuf-binary-input-stream (serdes-protocol:serdes-binary-input-stream) ())
 
 (defclass protobuf-binary-output-stream (serdes-protocol:serdes-binary-output-stream) ())
@@ -80,6 +87,63 @@
         (error 'protobuf-decode-error :message "truncated length prefix"))
       (logior (ash b0 24) (ash b1 16) (ash b2 8) b3))))
 
+(defconstant +frame-chunk+ 65536
+  "Octets read per step from a length-delimited frame body.")
+
+(defun %skip-octets (in n)
+  "Read and drop N octets of IN, a chunk at a time."
+  (let ((buf (make-array (min n +frame-chunk+) :element-type '(unsigned-byte 8))))
+    (loop while (plusp n)
+          do (let* ((want (min n (length buf)))
+                    (got (read-sequence buf in :end want)))
+               (when (< got want)
+                 (error 'protobuf-decode-error
+                        :message "truncated length-delimited message"))
+               (decf n got)))))
+
+(defun %read-body (in len)
+  "LEN octets of IN. The buffer grows with the octets that arrive, so a prefix
+larger than the input never allocates its size."
+  (let ((buf (make-array (min len +frame-chunk+) :element-type '(unsigned-byte 8)))
+        (filled 0))
+    (loop while (< filled len)
+          do (when (= filled (length buf))
+               (let ((bigger (make-array (min len (* 2 (length buf)))
+                                         :element-type '(unsigned-byte 8))))
+                 (replace bigger buf)
+                 (setf buf bigger)))
+             (let ((got (read-sequence buf in :start filled
+                                              :end (min len (length buf)))))
+               (when (= got filled)
+                 (error 'protobuf-decode-error
+                        :message "truncated length-delimited message"))
+               (setf filled got)))
+    buf))
+
+(defun %read-frame (in max-message-size decode)
+  "Read one length-prefixed frame of IN and call DECODE on its octets, or
+return :EOF at end of input. A prefix over MAX-MESSAGE-SIZE signals
+PROTOBUF-DECODE-LIMIT-ERROR with a USE-VALUE restart (the value in place of
+the message, its octets skipped)."
+  (check-type max-message-size (or null (integer 0)))
+  (let ((len (%read-u32be in)))
+    (cond ((eq len :eof) :eof)
+          ((and max-message-size (> len max-message-size))
+           (restart-case
+               (error 'protobuf-decode-limit-error
+                      :limit :max-message-size :value max-message-size
+                      :message (format nil "length prefix ~d over max-message-size ~d"
+                                       len max-message-size))
+             (use-value (value)
+               :report "Use a value in place of the message over the limit."
+               :interactive (lambda ()
+                              (format *query-io* "Value (read with CL:READ): ")
+                              (force-output *query-io*)
+                              (list (read *query-io*)))
+               (%skip-octets in len)
+               value)))
+          (t (funcall decode (%read-body in len))))))
+
 (defmethod serdes-protocol:stream-encode-value ((stream protobuf-binary-output-stream) value &key)
   (let* ((octets (encode-message value))
          (out (serdes-protocol:underlying-stream stream)))
@@ -87,16 +151,13 @@
     (write-sequence octets out)
     value))
 
-(defmethod serdes-protocol:stream-decode-value ((stream protobuf-binary-input-stream) &key)
-  (let* ((in (serdes-protocol:underlying-stream stream))
-         (len (%read-u32be in)))
-    (when (eq len :eof)
-      (return-from serdes-protocol:stream-decode-value :eof))
-    (let ((buf (make-array len :element-type '(unsigned-byte 8))))
-      (let ((n (read-sequence buf in)))
-        (unless (= n len)
-          (error 'protobuf-decode-error :message "truncated length-delimited message")))
-      (decode-message buf (%message-class-for-decode nil)))))
+(defmethod serdes-protocol:stream-decode-value ((stream protobuf-binary-input-stream)
+                                                &key (max-message-size *protobuf-max-message-size*))
+  "Next length-prefixed message, or :EOF. MAX-MESSAGE-SIZE (default
+*PROTOBUF-MAX-MESSAGE-SIZE*; NIL: no limit) bounds the length prefix."
+  (%read-frame (serdes-protocol:underlying-stream stream) max-message-size
+               (lambda (octets)
+                 (decode-message octets (%message-class-for-decode nil)))))
 
 (defun use-protobuf-serdes-backend ()
   "Register :protobuf with serdes-protocol. Does not change *SERDES-FORMAT*."
@@ -152,16 +213,11 @@
     (write-sequence octets out)
     value))
 
-(defmethod serdes-protocol:stream-decode-value ((stream wkt-binary-input-stream) &key)
-  (let* ((in (serdes-protocol:underlying-stream stream))
-         (len (%read-u32be in)))
-    (when (eq len :eof)
-      (return-from serdes-protocol:stream-decode-value :eof))
-    (let ((buf (make-array len :element-type '(unsigned-byte 8))))
-      (let ((n (read-sequence buf in)))
-        (unless (= n len)
-          (error 'protobuf-decode-error :message "truncated length-delimited message")))
-      (decode-wkt buf))))
+(defmethod serdes-protocol:stream-decode-value ((stream wkt-binary-input-stream)
+                                                &key (max-message-size *protobuf-max-message-size*))
+  "Next length-prefixed Value, or :EOF. MAX-MESSAGE-SIZE as for :protobuf."
+  (%read-frame (serdes-protocol:underlying-stream stream) max-message-size
+               #'decode-wkt))
 
 (defun use-wkt-serdes-backend ()
   "Register :wkt with serdes-protocol. Does not change *SERDES-FORMAT*."

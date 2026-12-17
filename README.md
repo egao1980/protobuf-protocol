@@ -32,6 +32,20 @@ encodes that Value; stream encode is the same big-endian uint32 length
 prefix as `:protobuf`. Decode of `:wkt` does not need
 `*protobuf-message-class*`.
 
+Stream decode (`:protobuf` and `:wkt`) checks the length prefix before it
+reads the body (0.5.0). Over `:max-message-size` (keyword of
+`stream-decode-value`; default `*protobuf-max-message-size*`, 64 MiB; NIL: no
+limit) it signals `protobuf-decode-limit-error` (a `protobuf-decode-error` and
+a `protobuf-limit-error`; `protobuf-limit-error-limit` is `:max-message-size`,
+`protobuf-limit-error-value` the limit) with a `use-value` restart: the value
+stands in for the message and its bytes are skipped. The body buffer grows
+with the bytes that arrive, so a prefix larger than the input allocates
+nothing of its size; a short body is a `protobuf-decode-error`.
+
+```lisp
+(serdes-protocol:stream-decode-value in :max-message-size (* 1024 1024))
+```
+
 `load-schema` takes a `.proto` file or text (0.4.0), a generated `.lisp`, or
 an ASDF system name. It never runs protoc:
 

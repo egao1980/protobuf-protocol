@@ -30,6 +30,11 @@
            #:use-protobuf-serdes-backend
            #:use-wkt-serdes-backend
            #:backend-define-schema
-           #:protobuf-error-cause))
+           #:protobuf-error-cause
+           #:protobuf-limit-error
+           #:protobuf-decode-limit-error
+           #:protobuf-limit-error-limit
+           #:protobuf-limit-error-value
+           #:*protobuf-max-message-size*))
 
 (in-package #:protobuf-protocol)
