@@ -1,5 +1,5 @@
 (defsystem "protobuf-protocol"
-  :version "0.4.1"
+  :version "0.5.0"
   :description "CLOS protobuf / serdes :protobuf and :wkt protocol for cl-stack"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -19,7 +19,8 @@
   :pathname "tests"
   :serial t
   :components ((:file "package")
-               (:file "protocol-test"))
+               (:file "protocol-test")
+               (:file "limits-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))
