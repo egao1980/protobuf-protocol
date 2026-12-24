@@ -15,7 +15,7 @@
   :in-order-to ((test-op (test-op "protobuf-protocol/tests"))))
 
 (defsystem "protobuf-protocol/tests"
-  :depends-on ("protobuf-protocol" "rove")
+  :depends-on ("protobuf-protocol" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
